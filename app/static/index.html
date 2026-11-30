@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEO & Marketing Agent — Інтелектуальний мультиагентний аудит веб-ресурсів</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Ambient Animated Backdrop -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Floating Pill Navbar -->
+  <header class="topbar-wrap">
+    <div class="topbar-pill">
+      <div class="brand" id="brandLogo">
+        <div class="brand-badge">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">SEO &amp; Marketing Agent</div>
+          <div class="brand-sub">Агентна інженерія • Blackboard</div>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Головна навігація">
+        <button class="nav-btn active" data-view="analyze">Аналіз</button>
+        <button class="nav-btn" data-view="report" id="navReportBtn" disabled>Звіт</button>
+        <button class="nav-btn" data-view="compare">Порівняння</button>
+        <button class="nav-btn" data-view="history">Історія</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-pill-ai" id="openAiModalBtn" title="Налаштування гібридного AI">
+          <span class="pulse-dot-sm"></span>
+          <span id="aiModeBadge">Локальний</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: ANALYZE & LIVE PIPELINE -->
+    <section id="view-analyze" class="view active">
+
+      <!-- Asymmetric 2-Column Open-Canvas Hero -->
+      <div class="hero-split">
+        <div class="hero-left">
+          <div class="hero-pill">
+            <span class="pulse-dot"></span>
+            9 автономних агентів • Live Blackboard DAG
+          </div>
+
+          <h1 class="hero-title">
+            Глибокий <span class="text-gradient">SEO, GEO, DR</span> та маркетинговий аудит
+          </h1>
+
+          <p class="hero-desc">
+            Введіть домен — мультиагентний конвеєр просканує сторінки, визначить SEO-категорію,
+            оцінить мета-теги, тексти, Loading, адаптивність, <strong>Domain Rating</strong> і
+            <strong>Referring Domains</strong> та надасть готові виправлення.
+          </p>
+
+          <!-- Unified Command Launcher Bar -->
+          <form id="auditForm" class="audit-form">
+            <div class="command-bar">
+              <div class="cmd-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              </div>
+              <input
+                type="text"
+                id="domainInput"
+                class="cmd-input"
+                placeholder="Введіть домен, напр. python.org або example.com"
+                required
+                autocomplete="off"
+              />
+              <div class="cmd-divider"></div>
+              <select id="maxPagesSelect" class="cmd-select" aria-label="Кількість сторінок">
+                <option value="1">1 стор.</option>
+                <option value="5" selected>5 стор.</option>
+                <option value="10">10 стор.</option>
+                <option value="15">15 стор.</option>
+                <option value="20">20 стор.</option>
+              </select>
+              <button type="submit" class="btn btn-primary btn-shimmer cmd-submit" id="startAuditBtn">
+                <span>Запустити</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+
+            <div class="competitor-row">
+              <button type="button" class="toggle-competitor-btn" id="toggleCompetitorBtn">
+                + Порівняти з конкурентом
+              </button>
+              <div id="competitorWrap" class="competitor-input-wrap hidden">
+                <input
+                  type="text"
+                  id="competitorInput"
+                  placeholder="Домен конкурента, напр. fastapi.tiangolo.com"
+                  autocomplete="off"
+                />
+              </div>
+            </div>
+          </form>
+
+          <div class="demo-chips">
+            <span>Спробуйте:</span>
+            <button type="button" class="chip" data-domain="example.com">example.com</button>
+            <button type="button" class="chip" data-domain="python.org">python.org</button>
+            <button type="button" class="chip" data-domain="fastapi.tiangolo.com">fastapi.tiangolo.com</button>
+            <button type="button" class="chip" data-domain="dou.ua">dou.ua</button>
+          </div>
+
+          <div id="analyzeError" class="alert alert-error hidden"></div>
+        </div>
+
+        <!-- Right Hero Column: Interactive Orbital Multi-Agent Sphere -->
+        <div class="hero-visual-stage" aria-hidden="true">
+          <div class="orbital-glow"></div>
+          <svg class="orbital-svg" viewBox="0 0 420 420" width="420" height="420">
+            <defs>
+              <radialGradient id="coreGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ff8a2b" stop-opacity="0.95"/>
+                <stop offset="55%" stop-color="#ff5a1f" stop-opacity="0.55"/>
+                <stop offset="100%" stop-color="#ff5a1f" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <circle cx="210" cy="210" r="175" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="5 7"/>
+            <circle cx="210" cy="210" r="132" fill="none" stroke="rgba(255,90,31,0.28)" stroke-width="1.4" stroke-dasharray="10 6"/>
+            <circle cx="210" cy="210" r="86" fill="none" stroke="rgba(251,191,36,0.3)" stroke-width="1.2"/>
+            <circle cx="210" cy="210" r="64" fill="url(#coreGrad)"/>
+            <g class="orbit-ring-outer">
+              <circle cx="210" cy="35" r="7" fill="#ff8a2b"/>
+              <circle cx="385" cy="210" r="6" fill="#38bdf8"/>
+              <circle cx="210" cy="385" r="7" fill="#10b981"/>
+              <circle cx="35" cy="210" r="6" fill="#fbbf24"/>
+            </g>
+            <g class="orbit-ring-inner">
+              <circle cx="303" cy="117" r="5.5" fill="#fbbf24"/>
+              <circle cx="303" cy="303" r="5.5" fill="#ff5a1f"/>
+              <circle cx="117" cy="303" r="5.5" fill="#a855f7"/>
+              <circle cx="117" cy="117" r="5.5" fill="#10b981"/>
+            </g>
+          </svg>
+
+          <div class="orbital-core-badge">
+            <span class="core-label">BLACKBOARD</span>
+            <span class="core-sub">9 AGENTS</span>
+          </div>
+
+          <div class="float-badge fb-1">
+            <span class="fb-dot emerald"></span>
+            <div><strong>DR 84</strong><span>Domain Rating</span></div>
+          </div>
+          <div class="float-badge fb-2">
+            <span class="fb-dot ember"></span>
+            <div><strong>SEO 92</strong><span>Meta &amp; H1–H6</span></div>
+          </div>
+          <div class="float-badge fb-3">
+            <span class="fb-dot sky"></span>
+            <div><strong>GEO Ready</strong><span>llms.txt &amp; AI</span></div>
+          </div>
+          <div class="float-badge fb-4">
+            <span class="fb-dot amber"></span>
+            <div><strong>TTFB 128ms</strong><span>Loading &amp; UX</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full-Width Typographic Metrics Ribbon -->
+      <div class="metrics-ribbon reveal">
+        <div class="ribbon-item">
+          <div class="ribbon-val">09</div>
+          <div class="ribbon-lbl">Автономних агентів у 4-етапному DAG</div>
+        </div>
+        <div class="ribbon-sep"></div>
+        <div class="ribbon-item">
+          <div class="ribbon-val text-gradient">DR + RD</div>
+          <div class="ribbon-lbl">Domain Rating і Referring Domains</div>
+        </div>
+        <div class="ribbon-sep"></div>
+        <div class="ribbon-item">
+          <div class="ribbon-val">08</div>
+          <div class="ribbon-lbl">Інструментів у ToolRegistry</div>
+        </div>
+        <div class="ribbon-sep"></div>
+        <div class="ribbon-item">
+          <div class="ribbon-val">PDF / HTML</div>
+          <div class="ribbon-lbl">Миттєвий експорт і SQLite-історія</div>
+        </div>
+      </div>
+
+      <!-- Live Multi-Agent Pipeline & Trace Console -->
+      <div id="livePipelinePanel" class="panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>Виконання мультиагентного конвеєра</h2>
+            <p class="muted" id="livePipelineSubtitle">Очікування подій Blackboard...</p>
+          </div>
+          <span class="status-pill running" id="liveStatusPill">Працює...</span>
+        </div>
+
+        <div class="pipeline-progress-wrap">
+          <div class="pipeline-progress-meta">
+            <span>Прогрес конвеєра</span>
+            <span id="liveProgressLabel">0 / 9 агентів</span>
+          </div>
+          <div class="progress-bar progress-lg">
+            <div class="progress-fill progress-ember" id="liveProgressFill" style="width: 4%"></div>
+          </div>
+        </div>
+
+        <div class="agent-dag" id="liveAgentDag"></div>
+
+        <div class="trace-console-wrap">
+          <div class="trace-console-head">
+            <span>Потік міркувань агентів (Blackboard Event Bus)</span>
+            <span class="muted" id="liveEventCount">0 подій</span>
+          </div>
+          <div class="trace-console" id="liveTraceConsole"></div>
+        </div>
+      </div>
+
+      <!-- Asymmetric 12-Column Bento Grid -->
+      <div class="section-head reveal">
+        <span class="section-eyebrow">Можливості платформи</span>
+        <h2>Усі ключові виміри SEO, GEO, DR та маркетингу в одному вікні</h2>
+      </div>
+
+      <div class="bento-asymmetric">
+        <!-- Span 7: Technical SEO + embedded mini SERP -->
+        <div class="bento-card span-7 spotlight-card reveal" style="--delay: 0ms;">
+          <div class="bento-top-row">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </div>
+            <span class="pill">SEOAgent</span>
+          </div>
+          <h3>Технічне SEO, мета-теги та правильність назв</h3>
+          <p>Перевірка довжини Title і Description, канонічності, дерева H1–H6, інформативності анкорів, Open Graph, alt-покриття зображень та Security Headers.</p>
+          <div class="mini-serp-box">
+            <div class="mini-serp-url">https://your-domain.com/</div>
+            <div class="mini-serp-title">Оптимальний Title (30–60 симв.) | Бренд</div>
+            <div class="mini-serp-tags">
+              <span class="badge b-ok">H1 OK</span>
+              <span class="badge b-ok">Canonical</span>
+              <span class="badge b-warning">Alt 86%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Span 5: Domain Rating & Referring Domains -->
+        <div class="bento-card span-5 bento-ember spotlight-card reveal" style="--delay: 60ms;">
+          <div class="bento-top-row">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            </div>
+            <span class="pill pill-cat">AuthorityAgent</span>
+          </div>
+          <h3>Domain Rating (DR) &amp; Referring Domains</h3>
+          <p>Прозорий розрахунок авторитетності домену за глобальним рейтингом Tranco, статтями Wikipedia EN/UK, згадками в Hacker News, віком RDAP і DNSSEC.</p>
+          <div class="mini-dr-row">
+            <div class="mini-dr-circle">78<span>DR</span></div>
+            <div class="mini-dr-pills">
+              <span class="tool-tag">ICANN RDAP</span>
+              <span class="tool-tag">Tranco Rank</span>
+              <span class="tool-tag">Wikipedia EN/UK</span>
+              <span class="tool-tag">Hacker News</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Span 4: GEO -->
+        <div class="bento-card span-4 spotlight-card reveal" style="--delay: 120ms;">
+          <div class="bento-top-row">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M3 12h18"/><circle cx="12" cy="12" r="9"/></svg>
+            </div>
+            <span class="pill">GEOAgent</span>
+          </div>
+          <h3>GEO &amp; AI-пошуковики</h3>
+          <p>Перевірка <code>/llms.txt</code>, доступу GPTBot, ClaudeBot, PerplexityBot, розмітки JSON-LD і сигналів E-E-A-T.</p>
+          <div class="mini-chips-row">
+            <span class="badge b-ok">GPTBot</span>
+            <span class="badge b-ok">PerplexityBot</span>
+            <span class="badge b-info">JSON-LD</span>
+          </div>
+        </div>
+
+        <!-- Span 4: Loading & Adaptability -->
+        <div class="bento-card span-4 spotlight-card reveal" style="--delay: 180ms;">
+          <div class="bento-top-row">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </div>
+            <span class="pill">PerformanceUXAgent</span>
+          </div>
+          <h3>Loading та Адаптивність</h3>
+          <p>Замір TTFB, стиснення Brotli/Gzip, блокуючих скриптів у <code>&lt;head&gt;</code>, <code>viewport</code> та CSS <code>@media</code>.</p>
+          <div class="mini-bars">
+            <div><span>TTFB</span><div class="progress-bar"><div class="progress-fill" style="width:88%;background:#10b981"></div></div></div>
+            <div><span>Mobile</span><div class="progress-bar"><div class="progress-fill" style="width:94%;background:#ff8a2b"></div></div></div>
+          </div>
+        </div>
+
+        <!-- Span 4: Category, Copy & Marketing -->
+        <div class="bento-card span-4 spotlight-card reveal" style="--delay: 240ms;">
+          <div class="bento-top-row">
+            <div class="bento-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10H12V2z"/><path d="M12 12 2.1 9.1"/></svg>
+            </div>
+            <span class="pill">ContentAgent</span>
+          </div>
+          <h3>Категорія, Тексти і Маркетинг</h3>
+          <p>Визначення ніші ресурсу, читабельність, лексичне різноманіття TTR, ключові слова, CTA, GA4 та довіра.</p>
+          <div class="mini-chips-row">
+            <span class="badge b-high">SaaS / IT</span>
+            <span class="badge b-ok">CTA + GA4</span>
+          </div>
+        </div>
+
+        <!-- Span 12: Search Engines & Advisor Banner -->
+        <div class="bento-card span-12 bento-banner spotlight-card reveal" style="--delay: 300ms;">
+          <div>
+            <span class="section-eyebrow">Пошукова присутність + Агент-радник</span>
+            <h3>Google, Bing, DuckDuckGo, Yahoo, Brave, Common Crawl &amp; готові код-фікси</h3>
+            <p>Система звіряє правила ботів, DNS TXT / Meta-верифікації та архіви, а AdvisorAgent генерує пріоритезований план виправлень із фрагментами коду.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-shimmer" id="scrollToLauncherBtn">
+            Перевірити свій домен ↑
+          </button>
+        </div>
+      </div>
+
+      <!-- Split-Column Architecture Section (Ignite Curriculum Layout) -->
+      <div class="arch-split reveal" id="archOverviewPanel">
+        <div class="arch-sticky-left">
+          <span class="section-eyebrow">Агентна інженерія</span>
+          <h2>Як працює конвеєр з 9 агентів</h2>
+          <p class="muted">
+            Кожен агент реалізує формальний цикл <strong>Perceive → Plan → Execute → Reflect</strong>,
+            взаємодіючи через спільну робочу пам’ять <strong>Blackboard</strong> та контрольований реєстр інструментів.
+          </p>
+          <div class="arch-pattern-pills">
+            <span class="pill pill-cat">Blackboard</span>
+            <span class="pill">Supervisor DAG</span>
+            <span class="pill">Tool Registry</span>
+            <span class="pill pill-mode">Reflection</span>
+          </div>
+        </div>
+        <div id="archAccordion" class="accordion-list"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: AUDIT REPORT -->
+    <section id="view-report" class="view">
+      <div id="reportContainer"></div>
+    </section>
+
+    <!-- VIEW 3: COMPARISON -->
+    <section id="view-compare" class="view">
+      <div class="panel spotlight-card">
+        <div class="panel-header">
+          <div>
+            <h2>Порівняльний аналіз веб-ресурсів</h2>
+            <p class="muted">Оберіть два завершені аудити з історії для побудови радара та матриці переваг (включно з Domain Rating)</p>
+          </div>
+        </div>
+
+        <div class="compare-controls">
+          <div class="input-group grow">
+            <label for="compareSelectA">Сайт A (основний)</label>
+            <select id="compareSelectA"></select>
+          </div>
+          <div class="vs-badge">VS</div>
+          <div class="input-group grow">
+            <label for="compareSelectB">Сайт B (конкурент)</label>
+            <select id="compareSelectB"></select>
+          </div>
+          <button class="btn btn-primary btn-shimmer" id="runCompareBtn">Порівняти</button>
+        </div>
+
+        <div id="compareResultContainer" class="mt-lg"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: HISTORY -->
+    <section id="view-history" class="view">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Історія аудитів (SQLite)</h2>
+            <p class="muted">Збережені результати аналізу сайтів з можливістю повторного перегляду та експорту</p>
+          </div>
+          <div class="history-tools">
+            <input type="text" id="historySearchInput" placeholder="Пошук за доменом..." />
+            <button class="btn btn-ghost btn-sm" id="refreshHistoryBtn">Оновити</button>
+          </div>
+        </div>
+        <div id="historyListContainer"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AI SETTINGS MODAL -->
+  <div id="aiModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+    <div class="modal-backdrop" id="closeAiBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="aiModalTitle">Налаштування гібридного AI-режиму</h3>
+        <button class="btn btn-ghost btn-sm" id="closeAiModalBtn">✕</button>
+      </div>
+      <p class="muted">
+        Система повністю працює локально без будь-яких ключів. За бажанням можна вказати ключ
+        Gemini або OpenAI (зберігається лише у <code>sessionStorage</code> поточної вкладки) для
+        збагачення стратегічних порад та оцінки копірайтингу.
+      </p>
+      <div class="input-group mt-md">
+        <label for="llmProviderSelect">Провайдер міркування</label>
+        <select id="llmProviderSelect">
+          <option value="auto">Автоматичний (ключ або локальний)</option>
+          <option value="local">Тільки локальний експертний агент</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="openai">OpenAI</option>
+        </select>
+      </div>
+      <div class="input-group mt-md">
+        <label for="llmApiKeyInput">API-ключ (опціонально)</label>
+        <input type="password" id="llmApiKeyInput" placeholder="AIza... або sk-..." autocomplete="off" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="clearAiKeyBtn">Очистити ключ</button>
+        <button class="btn btn-primary" id="saveAiSettingsBtn">Зберегти</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/components.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

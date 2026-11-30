@@ -1,0 +1,164 @@
+"""FastAPI REST and SSE endpoints for multi-agent SEO & Marketing audits."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Literal, Optional
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel
+
+from app.agents.orchestrator import OrchestratorAgent
+from app.models.schemas import (
+    AuditHistoryItem,
+    AuditReport,
+    AuditRequest,
+    ComparisonReport,
+)
+from app.services.audit_manager import AuditManager
+from app.services.exporter import export_html, export_json, export_pdf
+
+router = APIRouter(prefix="/api", tags=["audits"])
+
+
+class CompareRequest(BaseModel):
+    audit_id_a: str
+    audit_id_b: str
+
+
+def _manager(request: Request) -> AuditManager:
+    return request.app.state.audit_manager
+
+
+@router.post("/audits")
+async def create_audit(payload: AuditRequest, request: Request) -> dict[str, str]:
+    """Start an asynchronous multi-agent SEO & Marketing audit."""
+    mgr = _manager(request)
+    audit_id = await mgr.start_audit(payload)
+    return {"audit_id": audit_id, "status": "running"}
+
+
+@router.get("/audits/{audit_id}/stream")
+async def stream_audit(audit_id: str, request: Request) -> StreamingResponse:
+    """Stream real-time Blackboard AgentTraceEvents via Server-Sent Events (SSE)."""
+    mgr = _manager(request)
+    bb = mgr.get_blackboard(audit_id)
+
+    async def _event_gen():
+        if bb is not None:
+            async for item in bb.subscribe():
+                yield f"data: {json.dumps(item, ensure_ascii=False)}\n\n"
+            return
+
+        # Fallback if client connected after blackboard cleanup: check SQLite
+        report = await mgr.repository.get_report(audit_id)
+        if report is None:
+            err_payload = {"type": "failed", "audit_id": audit_id, "error": "Аудит не знайдено."}
+            yield f"data: {json.dumps(err_payload, ensure_ascii=False)}\n\n"
+            return
+
+        for ev in report.agent_trace:
+            yield f"data: {json.dumps({'type': 'trace', 'event': ev.model_dump()}, ensure_ascii=False)}\n\n"
+        done_payload = {"type": report.status, "audit_id": audit_id, "error": report.error}
+        yield f"data: {json.dumps(done_payload, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        _event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.get("/audits/{audit_id}", response_model=AuditReport)
+async def get_audit(audit_id: str, request: Request) -> AuditReport:
+    """Retrieve a running or completed AuditReport."""
+    mgr = _manager(request)
+    report = await mgr.get_report(audit_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Звіт аудиту не знайдено.")
+    return report
+
+
+@router.get("/audits", response_model=list[AuditHistoryItem])
+async def list_audits(
+    request: Request,
+    limit: int = Query(50, ge=1, le=200),
+    domain: Optional[str] = Query(None),
+) -> list[AuditHistoryItem]:
+    """List saved audit history from SQLite."""
+    mgr = _manager(request)
+    return await mgr.repository.list_history(limit=limit, domain_filter=domain)
+
+
+@router.delete("/audits/{audit_id}")
+async def delete_audit(audit_id: str, request: Request) -> dict[str, bool]:
+    """Delete a saved audit report from SQLite."""
+    mgr = _manager(request)
+    deleted = await mgr.repository.delete_report(audit_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Аудит не знайдено.")
+    return {"deleted": True}
+
+
+@router.post("/compare", response_model=ComparisonReport)
+async def compare_audits(payload: CompareRequest, request: Request) -> ComparisonReport:
+    """Compare two completed audit reports head-to-head."""
+    mgr = _manager(request)
+    report_a = await mgr.get_report(payload.audit_id_a)
+    report_b = await mgr.get_report(payload.audit_id_b)
+    if report_a is None or report_b is None:
+        raise HTTPException(status_code=404, detail="Один або обидва аудити не знайдено.")
+    if report_a.status != "completed" or report_b.status != "completed":
+        raise HTTPException(status_code=400, detail="Обидва аудити мають бути завершені для порівняння.")
+    return mgr.compare_audits(report_a, report_b)
+
+
+@router.get("/audits/{audit_id}/export/{fmt}")
+async def export_audit(
+    audit_id: str,
+    fmt: Literal["json", "html", "pdf"],
+    request: Request,
+) -> Response:
+    """Download an audit report in JSON, standalone HTML, or Cyrillic PDF format."""
+    mgr = _manager(request)
+    report = await mgr.get_report(audit_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Звіт не знайдено.")
+
+    safe_domain = re.sub(r"[^a-zA-Z0-9._-]+", "_", report.domain)
+    if fmt == "json":
+        content = export_json(report)
+        return Response(
+            content=content,
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="seo-audit-{safe_domain}.json"'},
+        )
+    if fmt == "html":
+        content = export_html(report)
+        return Response(
+            content=content,
+            media_type="text/html; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="seo-audit-{safe_domain}.html"'},
+        )
+
+    content = export_pdf(report)
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="seo-audit-{safe_domain}.pdf"'},
+    )
+
+
+@router.get("/agents/architecture")
+async def get_agents_architecture(request: Request) -> dict:
+    """Return multi-agent DAG architecture and registered tools metadata."""
+    mgr = _manager(request)
+    arch = OrchestratorAgent.describe_architecture()
+    arch["tools"] = mgr.orchestrator.registry.list_tools()
+    return arch
