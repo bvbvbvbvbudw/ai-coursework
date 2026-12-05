@@ -44,7 +44,7 @@ class AdvisorAgent(BaseAgent):
         perf: PerformanceUXAnalysis = blackboard.agent_results["PerformanceUXAgent"]
         sp: SearchPresenceAnalysis = blackboard.agent_results["SearchPresenceAgent"]
         return {
-            "summary": "Синтез результатів 5 спеціалізованих агентів для формування плану виправлень",
+            "summary": "Синтез результатів 6 спеціалізованих агентів для формування плану виправлень",
             "scores": {
                 "seo": seo.score,
                 "content": cm.score,
@@ -57,7 +57,7 @@ class AdvisorAgent(BaseAgent):
 
     async def plan(self, blackboard: Blackboard, perception: dict[str, Any]) -> str:
         return (
-            "1) Зібрати всі критичні та структурні проблеми з 5 агентів; "
+            "1) Зібрати всі критичні та структурні проблеми з 6 спеціалізованих агентів (вкл. AuthorityAgent); "
             "2) Згенерувати конкретні кроки виправлення та готові фрагменти HTML/JSON-LD/llms.txt; "
             "3) Скласти виконавче резюме (гібридно: локально або через LLM); "
             "4) Провести рефлексію, чи кожна проблемна категорія (< 75 балів) має рекомендації."

@@ -109,3 +109,16 @@ def test_rag_refuses_unanswerable_queries(off_topic_query):
     assert ans.answered is False
     assert ans.citations == []
 
+
+def test_golden_rag_dataset_size_and_hard_paraphrases():
+    import json
+    from pathlib import Path
+
+    golden_path = Path(__file__).resolve().parent.parent / "evals" / "golden_rag_queries.jsonl"
+    rows = [json.loads(line) for line in golden_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(rows) >= 30
+    domain_rows = [r for r in rows if not r["expected_refusal"]]
+    assert len(domain_rows) >= 28
+    assert any(r["id"] == "rag-29" for r in domain_rows)
+
+

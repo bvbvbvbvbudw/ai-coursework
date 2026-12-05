@@ -25,8 +25,8 @@
 
 | Блок оцінювання | Метрика | Результат |
 |---|---|---|
-| **Гібридний RAG (`24` запити)** | Mean Recall@5 / MRR (RRF `k=60`) | **1.000 / 1.000** (`18/18` доменних) |
-| **Контроль меж RAG** | Відмова на out-of-scope / Блок ін'єкцій | **4/4 (100%)** / **2/2 (100%)** |
+| **Гібридний RAG (`34` запити: 28 доменних, 4 out-of-scope, 2 ін'єкції)** | Recall@5 / MRR (BM25 → Vector → **RRF `k=60`**) | `0.893 / 0.893` → `0.929 / 0.860` → **`0.964 / 0.902`** |
+| **Контроль меж RAG** | Доменні відповіді / Відмови / Блок ін'єкцій | **28/28 (100%)** / **4/4 (100%)** / **2/2 (100%)** |
 | **Наскрізний аудит (`18` сайтів)** | Точність діапазону (Baseline → Pipeline) | **5.6% → 100.0%** |
 | **Наскрізний аудит (`18` сайтів)** | Класифікація / Цитати / Fail-closed Verifier | **100.0% / 100.0% / 100.0%** |
 | **Калібрування верифікатора (`20` кейсів)** | Спостережувана згода / **Каппа Коена ($\kappa$)** | **100.0%** / **$\kappa = 1.000$** (holdout `1.000`) |
@@ -84,5 +84,6 @@ cp .env.example .env
 - `app/agents/` — `OrchestratorAgent`, `CrawlerAgent`, `SEOAgent`, `ContentMarketingAgent`, `GEOAgent`, `PerformanceUXAgent`, `SearchPresenceAgent`, `AuthorityAgent`, `AdvisorAgent`, `AuditVerifierAgent`.
 - `app/api/routes.py` — REST/SSE API (`/api/health`, `/api/knowledge/search`, `/api/knowledge/ask`, `/api/audits`, `/stream`, `/compare`, `/export/{fmt}`).
 - `evals/` — еталонні набори (`golden_rag_queries.jsonl`, `golden_sites.jsonl`, `judge_calibration.jsonl`), раннер `run_evals.py`, `EVAL_REPORT.md` та траси `traces/live_audit_traces.jsonl`.
-- `tests/` — **50 тестів pytest** (`test_agents.py`, `test_api.py`, `test_models_registry.py`, `test_rag.py`, `test_agent_loop.py`, `test_verifier_and_guardrails.py`).
+- `docs/DECISION_LOG.md` та `docs/COURSEWORK_DOCUMENTATION.md` — журнал архітектурних рішень з альтернативами (ADR-01..ADR-07) і пояснювальна документація (`9 агентів`).
+- `tests/` — **51 тест pytest** (`test_agents.py`, `test_api.py`, `test_models_registry.py`, `test_rag.py`, `test_agent_loop.py`, `test_verifier_and_guardrails.py`).
 - `.github/workflows/ci.yml` — автоматичний CI (`pytest -v` + `python -m evals.run_evals --offline --gate`).

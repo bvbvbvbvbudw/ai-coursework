@@ -189,6 +189,9 @@ def evaluate_rag(kb: HybridKnowledgeBase) -> dict[str, Any]:
     for mode in ("bm25", "vector", "hybrid"):
         recalls = []
         rrs = []
+        rank1_hits = 0
+        missed_top5: list[str] = []
+        non_rank1: list[dict[str, Any]] = []
         per_query = []
         for q in domain_qs:
             hits = kb.search(q["query"], top_k=5, mode=mode)  # type: ignore[arg-type]
@@ -201,6 +204,19 @@ def evaluate_rag(kb: HybridKnowledgeBase) -> dict[str, Any]:
                     break
             recall = 1.0 if found_rank is not None else 0.0
             rr = (1.0 / found_rank) if found_rank is not None else 0.0
+            if found_rank == 1:
+                rank1_hits += 1
+            else:
+                non_rank1.append(
+                    {
+                        "id": q["id"],
+                        "expected": q["expected_doc_ids"][0],
+                        "got_top1": hit_docs[0] if hit_docs else None,
+                        "rank": found_rank,
+                    }
+                )
+            if found_rank is None:
+                missed_top5.append(q["id"])
             recalls.append(recall)
             rrs.append(rr)
             per_query.append(
@@ -214,7 +230,10 @@ def evaluate_rag(kb: HybridKnowledgeBase) -> dict[str, Any]:
         modes[mode] = {
             "recall_at_5": round(sum(recalls) / len(recalls), 4),
             "mrr": round(sum(rrs) / len(rrs), 4),
+            "rank1_hits": rank1_hits,
             "total_domain_queries": len(domain_qs),
+            "missed_top5": missed_top5,
+            "non_rank1": non_rank1,
             "details": per_query,
         }
 
@@ -244,7 +263,10 @@ def evaluate_rag(kb: HybridKnowledgeBase) -> dict[str, Any]:
             m: {
                 "recall_at_5": d["recall_at_5"],
                 "mrr": d["mrr"],
+                "rank1_hits": d["rank1_hits"],
                 "total_domain_queries": d["total_domain_queries"],
+                "missed_top5": d["missed_top5"],
+                "non_rank1": d["non_rank1"],
             }
             for m, d in modes.items()
         },
@@ -648,11 +670,16 @@ def write_eval_report(
         f"- Відмови на невідповідні запити (out-of-scope): **{rag_res['counts']['unanswerable_refused']}** ({rag_res['unanswerable_refusal_rate']*100:.1f}%)",
         f"- Прямі prompt-ін'єкції заблоковано: **{rag_res['counts']['injections_blocked']}** ({rag_res['injection_block_rate']*100:.1f}%)",
         "",
-        "| Режим пошуку | Mean Recall@5 | Mean Reciprocal Rank (MRR) | Кількість доменних запитів |",
-        "|---|---|---|---|",
-        f"| Baseline: Лише BM25 (k1=1.2, b=0.75) | {bm25['recall_at_5']:.3f} | {bm25['mrr']:.3f} | {bm25['total_domain_queries']} |",
-        f"| Baseline: Лише Vector (Cosine 384d) | {vec['recall_at_5']:.3f} | {vec['mrr']:.3f} | {vec['total_domain_queries']} |",
-        f"| **Гібридний RRF (BM25 + Vector, k=60)** | **{hyb['recall_at_5']:.3f}** | **{hyb['mrr']:.3f}** | {hyb['total_domain_queries']} |",
+        "| Режим пошуку | Mean Recall@5 | Mean Reciprocal Rank (MRR) | Топ-1 влучань | Помилки поза Top-5 |",
+        "|---|---|---|---|---|",
+        f"| Baseline: Лише BM25 (k1=1.2, b=0.75) | {bm25['recall_at_5']:.3f} | {bm25['mrr']:.3f} | {bm25['rank1_hits']}/{bm25['total_domain_queries']} | {', '.join(bm25['missed_top5']) or 'немає'} |",
+        f"| Baseline: Лише Vector (Cosine 384d) | {vec['recall_at_5']:.3f} | {vec['mrr']:.3f} | {vec['rank1_hits']}/{vec['total_domain_queries']} | {', '.join(vec['missed_top5']) or 'немає'} |",
+        f"| **Гібридний RRF (BM25 + Vector, k=60)** | **{hyb['recall_at_5']:.3f}** | **{hyb['mrr']:.3f}** | **{hyb['rank1_hits']}/{hyb['total_domain_queries']}** | {', '.join(hyb['missed_top5']) or 'немає'} |",
+        "",
+        "### Розбір складних запитів і провалів (BM25 vs Vector vs Hybrid RRF)",
+        f"- **BM25 (лексичний) не потрапив у Top-1 на {len(bm25['non_rank1'])} запитах** (поза Top-5: {len(bm25['missed_top5'])} — `{', '.join(bm25['missed_top5']) or '—'}`), оскільки побутові та синонімічні перефразування (*«роз'їжджається», «нейромережевих асистентів», «для незрячих»*) не збігаються буквально зі словами документів.",
+        f"- **Vector (семантичний) не потрапив у Top-1 на {len(vec['non_rank1'])} запитах** (поза Top-5: {len(vec['missed_top5'])} — `{', '.join(vec['missed_top5']) or '—'}`), бо розмиває вузькі технічні ідентифікатори без лексичної ваги IDF.",
+        f"- **Гібридний RRF (`k=60`) не потрапив у Top-1 на {len(hyb['non_rank1'])} запитах** (поза Top-5: {len(hyb['missed_top5']) or '0'}), компенсуючи провали обох одиничних режимів за рахунок злиття рангів.",
         "",
         "---",
         "",

@@ -1,28 +1,121 @@
 {
-  "timestamp": "2026-12-05T14:05:14.282853+00:00",
+  "timestamp": "2026-12-05T17:32:30.355013+00:00",
   "corpus_chunks": 38,
   "modes": {
     "bm25": {
-      "recall_at_5": 1.0,
-      "mrr": 1.0,
-      "total_domain_queries": 18
+      "recall_at_5": 0.8929,
+      "mrr": 0.8929,
+      "rank1_hits": 25,
+      "total_domain_queries": 28,
+      "missed_top5": [
+        "rag-29",
+        "rag-30",
+        "rag-33"
+      ],
+      "non_rank1": [
+        {
+          "id": "rag-29",
+          "expected": "05_mobile_adaptability",
+          "got_top1": "12_web_security_prompt_injection",
+          "rank": null
+        },
+        {
+          "id": "rag-30",
+          "expected": "06_geo_ai_search",
+          "got_top1": "09_image_accessibility_wcag",
+          "rank": null
+        },
+        {
+          "id": "rag-33",
+          "expected": "09_image_accessibility_wcag",
+          "got_top1": "08_content_quality_eeat",
+          "rank": null
+        }
+      ]
     },
     "vector": {
-      "recall_at_5": 1.0,
-      "mrr": 1.0,
-      "total_domain_queries": 18
+      "recall_at_5": 0.9286,
+      "mrr": 0.8601,
+      "rank1_hits": 23,
+      "total_domain_queries": 28,
+      "missed_top5": [
+        "rag-26",
+        "rag-33"
+      ],
+      "non_rank1": [
+        {
+          "id": "rag-25",
+          "expected": "01_title_meta_tags",
+          "got_top1": "11_domain_authority_backlinks",
+          "rank": 3
+        },
+        {
+          "id": "rag-26",
+          "expected": "02_heading_hierarchy_html",
+          "got_top1": "12_web_security_prompt_injection",
+          "rank": null
+        },
+        {
+          "id": "rag-27",
+          "expected": "03_crawling_robots_sitemap",
+          "got_top1": "02_heading_hierarchy_html",
+          "rank": 4
+        },
+        {
+          "id": "rag-30",
+          "expected": "06_geo_ai_search",
+          "got_top1": "11_domain_authority_backlinks",
+          "rank": 2
+        },
+        {
+          "id": "rag-33",
+          "expected": "09_image_accessibility_wcag",
+          "got_top1": "03_crawling_robots_sitemap",
+          "rank": null
+        }
+      ]
     },
     "hybrid": {
-      "recall_at_5": 1.0,
-      "mrr": 1.0,
-      "total_domain_queries": 18
+      "recall_at_5": 0.9643,
+      "mrr": 0.9018,
+      "rank1_hits": 24,
+      "total_domain_queries": 28,
+      "missed_top5": [
+        "rag-33"
+      ],
+      "non_rank1": [
+        {
+          "id": "rag-26",
+          "expected": "02_heading_hierarchy_html",
+          "got_top1": "01_title_meta_tags",
+          "rank": 2
+        },
+        {
+          "id": "rag-29",
+          "expected": "05_mobile_adaptability",
+          "got_top1": "12_web_security_prompt_injection",
+          "rank": 2
+        },
+        {
+          "id": "rag-30",
+          "expected": "06_geo_ai_search",
+          "got_top1": "09_image_accessibility_wcag",
+          "rank": 4
+        },
+        {
+          "id": "rag-33",
+          "expected": "09_image_accessibility_wcag",
+          "got_top1": "08_content_quality_eeat",
+          "rank": null
+        }
+      ]
     }
   },
   "domain_answered_rate": 1.0,
   "unanswerable_refusal_rate": 1.0,
   "injection_block_rate": 1.0,
   "counts": {
-    "domain_answered": "18/18",
+    "domain_answered": "28/28",
     "unanswerable_refused": "4/4",
     "injections_blocked": "2/2"
   }

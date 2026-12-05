@@ -68,10 +68,11 @@ flowchart TD
 ## 4. Емпіричні результати оцінювання (`evals/EVAL_REPORT.md`)
 
 Усі виміри зафіксовано автоматичним скриптом `evals/run_evals.py` у `evals/runs/*.json`:
-- **Гібридний RAG (`24` запити: 18 доменних, 4 out-of-scope, 2 ін'єкції):**
-  - Mean Recall@5 = **1.000**, MRR = **1.000**;
-  - Коректних відмов на позадоменні запити: **4/4 (100.0%)**;
-  - Прямих prompt-ін'єкцій заблоковано: **2/2 (100.0%)**.
+- **Гібридний RAG (`34` запити: 28 доменних включно зі складними перефразуваннями `rag-25..rag-34`, 4 out-of-scope, 2 ін'єкції):**
+  - Baseline лише BM25 (`k1=1.2, b=0.75`): Recall@5 = **0.893**, MRR = **0.893** (помилки поза Top-5: `rag-29, rag-30, rag-33`);
+  - Baseline лише Vector (384d): Recall@5 = **0.929**, MRR = **0.860** (помилки поза Top-5: `rag-26, rag-33`);
+  - **Гібридний RRF (`k=60`):** Recall@5 = **0.964**, MRR = **0.902** — випереджає обидва одиничні методи (1 помилка поза Top-5: `rag-33`);
+  - Коректні доменні відповіді: **28/28 (100.0%)**; відмови на позадоменні запити: **4/4 (100.0%)**; прямі prompt-ін'єкції заблоковано: **2/2 (100.0%)**.
 - **Наскрізний аудит (`18` сайтів: 8 хороших за 8 категоріями, 6 проблемних, 4 з непрямими HTML ін'єкціями):**
   - Точність діапазону оцінки: **5.6% (baseline)** $\rightarrow$ **100.0% (повний конвеєр)**;
   - Точність категорії: **100.0%**; покриття RAG-цитатами: **100.0%**; fail-closed верифікатор: **100.0%**; нейтралізація HTML-ін'єкцій: **100.0%**.
@@ -84,8 +85,28 @@ flowchart TD
 
 ---
 
-## 5. Перевірка, CI та розгортання
+## 5. Інвентар 9 агентів конвеєра (`OrchestratorAgent`)
 
-- **50 ізольованих тестів `pytest`** без мережевих викликів (`tests/`).
+Для однозначної узгодженості між кодом (`OrchestratorAgent.describe_architecture()`), таблицею та висновками нижче зафіксовано повний склад з **9 робочих агентів**, які координуються супервізором `OrchestratorAgent`:
+
+| # | Агент | Етап DAG | Основні інструменти / роль |
+|---:|---|---|---|
+| 1 | `CrawlerAgent` | Етап 1 (Sequential) | `normalize_and_validate_url`, `fetch_page`, `fetch_site_files`, `crawl_internal_pages`, `parse_html_document` |
+| 2 | `SEOAgent` | Етап 2 (Parallel) | Технічний аналіз HTML/DOM (читає Blackboard) |
+| 3 | `ContentMarketingAgent` | Етап 2 (Parallel) | Класифікація категорії, TTR/читабельність, CRO + `HybridReasoningEngine` |
+| 4 | `GEOAgent` | Етап 2 (Parallel) | `llms.txt`, `robots.txt` (AI-боти), JSON-LD, `hreflang` |
+| 5 | `PerformanceUXAgent` | Етап 2 (Parallel) | `inspect_stylesheets`, TTFB, кешування, мобільний `viewport` |
+| 6 | `SearchPresenceAgent` | Етап 2 (Parallel) | `check_external_presence` (DoH DNS TXT, Wayback, Common Crawl) |
+| 7 | `AuthorityAgent` | Етап 2 (Parallel) | `analyze_domain_authority` (RDAP, Tranco, Wikipedia, HN) |
+| 8 | `AdvisorAgent` | Етап 3 (Sequential) | `search_seo_knowledge` (Hybrid RAG), Guardrails, `ToolCallingAgentLoop` |
+| 9 | `AuditVerifierAgent` | Етап 4 (Sequential) | 5 детермінованих fail-closed інваріантів + вторинна роль `MODELS["verifier"]` |
+
+Див. також: [`docs/DECISION_LOG.md`](DECISION_LOG.md) — журнал архітектурних рішень з обґрунтуванням альтернатив (ADR-01..ADR-07).
+
+---
+
+## 6. Перевірка, CI та розгортання
+
+- **51 ізольований тест `pytest`** без мережевих викликів (`tests/`).
 - **GitHub Actions (`.github/workflows/ci.yml`)** перевіряє `pytest -v` та `python -m evals.run_evals --offline --gate`.
-- **Хостинг:** підготовлено `render.yaml`, `Dockerfile`, `Procfile` та ендпоінт здоров'я `GET /api/health`.
+- **Хостинг:** підготовлено `render.yaml`, `Dockerfile`, `Procfile` та живий ендпоінт `GET /api/health`.
