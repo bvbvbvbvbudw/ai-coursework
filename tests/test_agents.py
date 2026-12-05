@@ -12,6 +12,7 @@ from app.agents.tools_impl import (
     is_bot_allowed_in_robots,
     normalize_and_validate_url,
     parse_html_document_sync,
+    search_seo_knowledge,
     _parse_robots_txt,
 )
 
@@ -278,6 +279,7 @@ def _build_mock_registry(html: str, domain: str, good_mode: bool) -> ToolRegistr
         ("inspect_stylesheets", _css),
         ("check_external_presence", _ext),
         ("analyze_domain_authority", _auth),
+        ("search_seo_knowledge", search_seo_knowledge),
     ]:
         registry.register(AgentTool(name=name, description=name, parameters_schema={}, handler=fn))
     return registry
@@ -310,6 +312,9 @@ async def test_orchestrator_good_vs_poor_site_differentiation():
     assert poor_report.search_presence.global_noindex is True
     assert any(r.priority == "critical" for r in poor_report.recommendations)
     assert len(good_report.agent_trace) >= 20
+    assert good_report.verification is not None
+    assert good_report.verification.passed is True
+    assert any(rec.citations for rec in good_report.recommendations)
     assert set(good_report.agent_timings_ms.keys()) == {
         "CrawlerAgent",
         "SEOAgent",
@@ -319,6 +324,7 @@ async def test_orchestrator_good_vs_poor_site_differentiation():
         "SearchPresenceAgent",
         "AuthorityAgent",
         "AdvisorAgent",
+        "AuditVerifierAgent",
     }
 
 

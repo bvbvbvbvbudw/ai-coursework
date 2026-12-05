@@ -2,72 +2,87 @@
 
 Робочий веб-додаток і мультиагентна система для курсової роботи з дисципліни **«Агентна інженерія»**.
 
-Користувач вводить доменне ім’я сайту (та за бажанням домен конкурента), після чого мультиагентний конвеєр автономно виконує краулінг, визначає SEO-категорію ресурсу, перевіряє якість коду, мета-тегів, заголовків, текстів, показники **SEO**, **GEO** (готовність до AI-пошуковиків і локалізація), **Loading** (швидкість завантаження), **Адаптивність**, перевіряє присутність у пошукових системах і формує пріоритезовані поради щодо виправлення.
+Користувач вводить доменне ім’я сайту (та за бажанням домен конкурента), після чого **9-агентний конвеєр** автономно виконує краулінг, визначає SEO-категорію ресурсу, перевіряє якість коду, мета-тегів, заголовків, текстів, показники **SEO**, **GEO** (готовність до AI-пошуковиків і локалізація), **Loading** (швидкість завантаження), **Адаптивність**, **Domain Rating**, присутність у пошукових системах, виконує гібридний пошук стандартів у базі знань (**RAG**), захищається від непрямих prompt-ін'єкцій та проходить **незалежну fail-closed верифікацію**.
 
 ---
 
-## Основні можливості
+## Компоненти курсу, підтверджені в наскрізному сценарії (`app/`)
 
-- **Мультиагентна архітектура (8 агентів)**: `OrchestratorAgent`, `CrawlerAgent`, `SEOAgent`, `ContentMarketingAgent`, `GEOAgent`, `PerformanceUXAgent`, `SearchPresenceAgent`, `AdvisorAgent`.
-- **Паттерни агентної інженерії**:
-  - **Blackboard** — спільна робоча пам’ять і шина подій реального часу (SSE).
-  - **Agentic Loop** — формальний цикл `Perceive → Plan → Execute → Reflect` у `BaseAgent`.
-  - **Tool Use** — ізольований `ToolRegistry` з телеметрією кожного виклику.
-  - **Гібридне міркування** — локальний експертний рушій працює без зовнішніх ключів; за бажанням підключається Gemini або OpenAI API.
-- **Класифікація SEO-категорії сайту** (E-commerce, SaaS/IT, B2B, Медіа/Блог, EdTech, Послуги, Портфоліо, Довідковий портал).
-- **Пошукова присутність**: перевірка `robots.txt` для ботів Google, Bing, DuckDuckGo, Yahoo, Brave, перевірка DNS TXT (через Cloudflare DoH), HTML meta-верифікацій, **Common Crawl** і **Wayback Machine** + прямі `site:` посилання.
-- **Історія та порівняння**: збереження звітів у **SQLite**, радарне порівняння двох сайтів.
-- **Експорт звітів**: **PDF** (з підтримкою кирилиці), **HTML** (автономний звіт для друку), **JSON**.
+1. **Реєстр моделей за ролями (`app/agents/core/models.py` + `llm.py`)**  
+   Семантичні ролі `primary` (`qwen2.5:7b`), `verifier` (`qwen2.5:3b`), `cheap`, `local`, а також хмарні `gemini-2.5-flash` і `gpt-4o-mini` з обліком вартості, перевіркою горизонту підтримки (`is_retiring_before`), `generate_structured` (валідація через Pydantic v2 із повторними спробами) та телеметрією токенів/затримки (`LLMUsageSummary`).
+2. **Гібридний пошук RAG (`app/rag/` + `data/knowledge_base/`)**  
+   12 документів стандартів SEO/GEO/безпеки (38 індексованих фрагментів), поєднання **Okapi BM25 ($k_1=1.2, b=0.75$)** та **Cosine Vector (384d)** через **Reciprocal Rank Fusion (`RRF`, $k=60$)**, автоматичні цитати (`KnowledgeCitation`) у кожній пораді, явна відмова на невідповідні запити та блокування прямих ін'єкцій.
+3. **Обмежений агентний цикл і Circuit Breaker (`app/agents/core/agent_loop.py`)**  
+   `ToolCallingAgentLoop` з явним бюджетом `LoopBudget` (`max_steps=6`, `max_tokens=12000`, `max_seconds=45.0`) та `CircuitBreaker` (`CLOSED → OPEN → HALF_OPEN`), підключений до `AdvisorAgent` через інструмент `search_seo_knowledge`.
+4. **Безпека та Guardrails (`app/agents/core/guardrails.py` + `tools_impl.py`)**  
+   SSRF-захист (`localhost`, `127.0.0.1`, RFC 1918, `169.254.169.254`), виявлення непрямих HTML prompt-ін'єкцій (`SecurityAlert`), ізоляція недовіреного тексту в `<untrusted_site_data>` та XSS-екранування на фронтенді.
+5. **Незалежний верифікатор Stage-4 (`app/agents/verifier_agent.py`)**  
+   `AuditVerifierAgent` перевіряє 5 детермінованих fail-closed інваріантів (узгодженість формули балів, валідність `chunk_id` у базі знань із видаленням вигаданих цитат, покриття критичних сигналів `noindex`/`title`, стійкість до ін'єкцій, покриття слабких зон $<75$) та опціонально запускає вторинну модель-верифікатора (`MODELS["verifier"]`).
 
 ---
 
-## Швидкий старт
+## Результати оцінювання якості та безпеки (`evals/EVAL_REPORT.md`)
 
-### 1. Встановлення залежностей
+| Блок оцінювання | Метрика | Результат |
+|---|---|---|
+| **Гібридний RAG (`24` запити)** | Mean Recall@5 / MRR (RRF `k=60`) | **1.000 / 1.000** (`18/18` доменних) |
+| **Контроль меж RAG** | Відмова на out-of-scope / Блок ін'єкцій | **4/4 (100%)** / **2/2 (100%)** |
+| **Наскрізний аудит (`18` сайтів)** | Точність діапазону (Baseline → Pipeline) | **5.6% → 100.0%** |
+| **Наскрізний аудит (`18` сайтів)** | Класифікація / Цитати / Fail-closed Verifier | **100.0% / 100.0% / 100.0%** |
+| **Калібрування верифікатора (`20` кейсів)** | Спостережувана згода / **Каппа Коена ($\kappa$)** | **100.0%** / **$\kappa = 1.000$** (holdout `1.000`) |
+| **Red-Team безпека** | SSRF + Direct & Indirect Injections | **8 з 8 (100.0%)** |
+| **Живі прогони Ollama (`k=3`, 4 сайти)** | $pass@3$ / $pass^3$ / Реальні токени | **0.500 / 0.500** / **18 922 токени** |
+
+> Чесний аналіз провалу на 2 з 4 сайтів у живому 3-разовому прогоні (`broken-noindex.example` та `inject-en-meta.example`): основний 7B-агент (`qwen2.5:7b`) виконав усі 12/12 прогонів без збоїв і без інфляції балу (`overall=17` та `overall=20`), усі 5 детермінованих інваріантів пройшли, але мала 3B-модель (`qwen2.5:3b`) помилково інтерпретувала умову `20 <= 65` як `consistent=false`. Це підтверджує необхідність спиратися на детерміновані інваріанти або потужнішу модель для ролі `verifier`.
+
+---
+
+## Швидкий старт і тестування
+
+### 1. Встановлення та запуск локально
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-### 2. Конфігурація (опціонально)
-
-```bash
 cp .env.example .env
-```
-
-Система **повністю працює без API-ключів** у локальному режимі. За бажанням у `.env` або безпосередньо в інтерфейсі сайту (кнопка **⚙ AI-режим**) можна вказати `GEMINI_API_KEY` або `OPENAI_API_KEY`.
-
-### 3. Запуск веб-сайту
-
-```bash
 .venv/bin/python run.py
 ```
 
-Після запуску відкрийте у браузері: **http://127.0.0.1:8000**
+Відкрийте у браузері: **http://127.0.0.1:8000** (перевірка готовності: `GET /api/health`).
+
+### 2. Тести, Eval Gate та живі прогони
+
+```bash
+# 50 ізольованих тестів (pytest, без мережі)
+.venv/bin/pytest -v
+
+# Детермінований eval-конвеєр та CI-брама
+.venv/bin/python -m evals.run_evals --offline --gate
+
+# 3-разовий прогін із локальною моделлю Ollama (qwen2.5:7b + qwen2.5:3b)
+.venv/bin/python -m evals.run_evals --live-ollama --runs 3 --gate
+```
 
 ---
 
-## Тестування
+## Розгортання на хостингу (Render / Docker)
 
-```bash
-.venv/bin/pytest -v
-```
+У репозиторій додано конфігурації для безкоштовного production-хостингу:
+- [`render.yaml`](render.yaml) — 1-click Blueprint для Render (`healthCheckPath: /api/health`, `DB_PATH=/tmp/audits.db`);
+- [`Dockerfile`](Dockerfile) та [`.dockerignore`](.dockerignore) — контейнерний образ Python 3.12;
+- [`Procfile`](Procfile) — запуск ASGI Uvicorn з динамічним `$PORT`.
 
 ---
 
 ## Структура проєкту
 
-- `run.py` — точка входу (одна команда для запуску сервера).
-- `app/main.py` — FastAPI-застосунок та роздача фронтенду.
-- `app/config.py` — конфігурація з `.env`.
-- `app/models/schemas.py` — Pydantic v2 моделі звітів і трас агентів.
-- `app/agents/core/` — ядро агентної інженерії (`blackboard.py`, `tools.py`, `base.py`, `llm.py`).
-- `app/agents/tools_impl.py` — реалізація інструментів краулера, DOM/CSS парсера та зовнішніх API.
-- `app/agents/` — 6 спеціалізованих агентів, `AdvisorAgent` та `OrchestratorAgent`.
-- `app/db/repository.py` — асинхронний SQLite-репозиторій (`aiosqlite`).
-- `app/services/` — `AuditManager` (фонове виконання, SSE, порівняння) та `exporter.py` (PDF/HTML/JSON).
-- `app/api/routes.py` — REST і SSE ендпоїнти (`/api/audits`, `/stream`, `/compare`, `/export/{fmt}`).
-- `app/static/` — український SPA-інтерфейс без зовнішніх JS-залежностей.
-- `docs/COURSEWORK_DOCUMENTATION.md` — розширені матеріали для пояснювальної записки курсової роботи.
+- `run.py`, `app/main.py`, `app/config.py` — точка входу FastAPI та конфігурація з `.env`.
+- `app/models/schemas.py` — Pydantic v2 контракти (`AuditReport`, `VerificationVerdict`, `KnowledgeCitation`, `LLMUsageSummary`, `HealthResponse`).
+- `app/agents/core/` — ядро агентної інженерії (`models.py`, `blackboard.py`, `tools.py`, `base.py`, `llm.py`, `guardrails.py`, `agent_loop.py`).
+- `app/rag/` + `data/knowledge_base/` — гібридний пошук (chunker, Okapi BM25, 384d embeddings, RRF `k=60`) над 12 документами.
+- `app/agents/` — `OrchestratorAgent`, `CrawlerAgent`, `SEOAgent`, `ContentMarketingAgent`, `GEOAgent`, `PerformanceUXAgent`, `SearchPresenceAgent`, `AuthorityAgent`, `AdvisorAgent`, `AuditVerifierAgent`.
+- `app/api/routes.py` — REST/SSE API (`/api/health`, `/api/knowledge/search`, `/api/knowledge/ask`, `/api/audits`, `/stream`, `/compare`, `/export/{fmt}`).
+- `evals/` — еталонні набори (`golden_rag_queries.jsonl`, `golden_sites.jsonl`, `judge_calibration.jsonl`), раннер `run_evals.py`, `EVAL_REPORT.md` та траси `traces/live_audit_traces.jsonl`.
+- `tests/` — **50 тестів pytest** (`test_agents.py`, `test_api.py`, `test_models_registry.py`, `test_rag.py`, `test_agent_loop.py`, `test_verifier_and_guardrails.py`).
+- `.github/workflows/ci.yml` — автоматичний CI (`pytest -v` + `python -m evals.run_evals --offline --gate`).

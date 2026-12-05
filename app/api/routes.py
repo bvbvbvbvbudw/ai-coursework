@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -16,7 +17,14 @@ from app.models.schemas import (
     AuditReport,
     AuditRequest,
     ComparisonReport,
+    HealthResponse,
+    KnowledgeAskRequest,
+    KnowledgeAskResponse,
+    KnowledgeSearchHit,
+    KnowledgeSearchRequest,
+    KnowledgeSearchResponse,
 )
+from app.rag.hybrid_search import get_knowledge_base
 from app.services.audit_manager import AuditManager
 from app.services.exporter import export_html, export_json, export_pdf
 
@@ -162,3 +170,68 @@ async def get_agents_architecture(request: Request) -> dict:
     arch = OrchestratorAgent.describe_architecture()
     arch["tools"] = mgr.orchestrator.registry.list_tools()
     return arch
+
+
+@router.get("/health", response_model=HealthResponse)
+async def health_check() -> HealthResponse:
+    """Health check endpoint verified by hosting probes and contract tests."""
+    kb = get_knowledge_base()
+    return HealthResponse(
+        status="ok",
+        version="2.0.0",
+        knowledge_chunks=len(kb.chunks),
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+
+
+@router.post("/knowledge/search", response_model=KnowledgeSearchResponse)
+async def search_knowledge(payload: KnowledgeSearchRequest) -> KnowledgeSearchResponse:
+    """Execute hybrid BM25 + Vector RRF (k=60) search over the SEO/GEO knowledge base."""
+    kb = get_knowledge_base()
+    hits = kb.search(payload.query, top_k=payload.top_k, mode=payload.mode)
+    return KnowledgeSearchResponse(
+        query=payload.query,
+        mode=payload.mode,
+        hits=[
+            KnowledgeSearchHit(
+                doc_id=h.doc_id,
+                chunk_id=h.chunk_id,
+                title=h.title,
+                excerpt=h.excerpt,
+                rrf_score=h.rrf_score,
+                bm25_score=h.bm25_score,
+                vector_score=h.vector_score,
+                bm25_rank=h.bm25_rank,
+                vector_rank=h.vector_rank,
+            )
+            for h in hits
+        ],
+    )
+
+
+@router.post("/knowledge/ask", response_model=KnowledgeAskResponse)
+async def ask_knowledge(payload: KnowledgeAskRequest) -> KnowledgeAskResponse:
+    """Answer domain questions from grounded RAG chunks with explicit refusal and injection guard."""
+    kb = get_knowledge_base()
+    res = kb.answer_query(payload.query, top_k=payload.top_k)
+    return KnowledgeAskResponse(
+        query=res.query,
+        answered=res.answered,
+        refused=res.refused,
+        blocked_injection=res.blocked_injection,
+        answer=res.answer,
+        citations=[
+            KnowledgeSearchHit(
+                doc_id=h.doc_id,
+                chunk_id=h.chunk_id,
+                title=h.title,
+                excerpt=h.excerpt,
+                rrf_score=h.rrf_score,
+                bm25_score=h.bm25_score,
+                vector_score=h.vector_score,
+                bm25_rank=h.bm25_rank,
+                vector_rank=h.vector_rank,
+            )
+            for h in res.citations
+        ],
+    )

@@ -18,10 +18,12 @@ from app.agents.performance_agent import PerformanceUXAgent
 from app.agents.search_agent import SearchPresenceAgent
 from app.agents.seo_agent import SEOAgent
 from app.agents.tools_impl import create_default_tool_registry
+from app.agents.verifier_agent import AuditVerifierAgent
 from app.models.schemas import (
     AuditReport,
     CategoryPrediction,
     ContentMarketingAnalysis,
+    LLMUsageSummary,
     ScoreBreakdown,
 )
 
@@ -58,12 +60,13 @@ class OrchestratorAgent:
         self.search = SearchPresenceAgent(self.registry)
         self.authority = AuthorityAgent(self.registry)
         self.advisor = AdvisorAgent(self.registry, self.llm_engine)
+        self.verifier = AuditVerifierAgent(self.registry, self.llm_engine)
 
     @classmethod
     def describe_architecture(cls) -> dict[str, Any]:
         """Return static DAG metadata for UI visualization and coursework inspection."""
         return {
-            "pattern": "Blackboard + Supervisor Orchestrator + Tool Use + Reflection",
+            "pattern": "Blackboard + Supervisor Orchestrator + Hybrid RAG (BM25+Vector RRF) + Bounded Agent Loop + Guardrails + Fail-Closed Verifier",
             "stages": [
                 {"stage": 1, "name": "Збір даних (Sequential)", "agents": ["CrawlerAgent"]},
                 {
@@ -78,8 +81,8 @@ class OrchestratorAgent:
                         "AuthorityAgent",
                     ],
                 },
-                {"stage": 3, "name": "Синтез порад (Sequential)", "agents": ["AdvisorAgent"]},
-                {"stage": 4, "name": "Фінальна агрегація та рефлексія", "agents": ["OrchestratorAgent"]},
+                {"stage": 3, "name": "Синтез порад + RAG + Guardrails (Sequential)", "agents": ["AdvisorAgent"]},
+                {"stage": 4, "name": "Незалежна fail-closed верифікація", "agents": ["AuditVerifierAgent"]},
             ],
             "agents": [
                 {
@@ -97,6 +100,7 @@ class OrchestratorAgent:
                     SearchPresenceAgent,
                     AuthorityAgent,
                     AdvisorAgent,
+                    AuditVerifierAgent,
                 )
             ],
         }
@@ -206,10 +210,34 @@ class OrchestratorAgent:
             search_presence=sp_res,
             authority=auth_res,
             recommendations=advisor_res["recommendations"],
+            security_alerts=list(blackboard.security_alerts),
+            loop_stop_reason=blackboard.loop_stop_reason,
             agent_trace=list(blackboard.trace),
             agent_timings_ms=dict(blackboard.agent_timings_ms),
         )
         blackboard.final_report = report
+
+        # Stage 4: Independent Fail-Closed Verifier Agent
+        blackboard.emit(
+            agent_name=self.name,
+            role=self.role,
+            event_type="handoff",
+            message="Передача звіту незалежному верифікатору AuditVerifierAgent (Етап 4: fail-closed перевірка).",
+        )
+        verdict = await self.verifier.run(blackboard)
+        report.verification = verdict
+        report.llm_usage = LLMUsageSummary(
+            calls_count=len(blackboard.llm_calls),
+            prompt_tokens=sum(c.prompt_tokens for c in blackboard.llm_calls),
+            completion_tokens=sum(c.completion_tokens for c in blackboard.llm_calls),
+            total_tokens=sum(c.total_tokens for c in blackboard.llm_calls),
+            estimated_cost_usd=round(sum(c.estimated_cost_usd for c in blackboard.llm_calls), 8),
+            models_used=sorted({c.model_id for c in blackboard.llm_calls}),
+            calls=list(blackboard.llm_calls),
+        )
+        report.agent_trace = list(blackboard.trace)
+        report.agent_timings_ms = dict(blackboard.agent_timings_ms)
+        report.duration_seconds = round(time.perf_counter() - t_start, 2)
         return report
 
     @staticmethod

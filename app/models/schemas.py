@@ -13,7 +13,7 @@ class AuditRequest(BaseModel):
     domain: str = Field(..., min_length=1, max_length=512, description="Домен або URL сайту")
     max_pages: int = Field(5, ge=1, le=20, description="Максимальна кількість сторінок для краулінгу")
     competitor_domain: Optional[str] = Field(None, max_length=512, description="Опціональний домен конкурента")
-    llm_provider: Optional[Literal["auto", "local", "gemini", "openai"]] = "auto"
+    llm_provider: Optional[Literal["auto", "local", "ollama", "gemini", "openai"]] = "auto"
     api_key: Optional[str] = Field(None, max_length=512, description="Опціональний API-ключ користувача")
 
 
@@ -32,6 +32,7 @@ class AgentTraceEvent(BaseModel):
         "reflection",
         "handoff",
         "result",
+        "security",
         "error",
     ]
     message: str
@@ -381,6 +382,73 @@ class DomainAuthorityAnalysis(BaseModel):
     methodology_note: str = ""
 
 
+class KnowledgeCitation(BaseModel):
+    """Grounded citation linking a recommendation to an indexed knowledge-base chunk."""
+
+    doc_id: str
+    chunk_id: str
+    title: str
+    excerpt: str
+    rrf_score: float = 0.0
+
+
+class SecurityAlert(BaseModel):
+    """Prompt-injection or security violation detected on untrusted site inputs."""
+
+    rule: str
+    severity: Literal["critical", "high", "medium", "low"] = "high"
+    source: str
+    snippet: str
+    mitigated: bool = True
+
+
+class LLMCallMetric(BaseModel):
+    """Token, cost, and latency telemetry recorded for a single LLM invocation."""
+
+    agent_name: str
+    role: str
+    provider: str
+    model_id: str
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    estimated_cost_usd: float = 0.0
+    latency_ms: float = 0.0
+    retries: int = 0
+    error: Optional[str] = None
+
+
+class LLMUsageSummary(BaseModel):
+    """Aggregated token and cost telemetry across all agents in an audit."""
+
+    calls_count: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    estimated_cost_usd: float = 0.0
+    models_used: list[str] = Field(default_factory=list)
+    calls: list[LLMCallMetric] = Field(default_factory=list)
+
+
+class VerifierCheck(BaseModel):
+    """Single deterministic or model-assisted verification invariant check."""
+
+    name: str
+    passed: bool
+    details: str
+
+
+class VerificationVerdict(BaseModel):
+    """Fail-closed quality gate verdict emitted by AuditVerifierAgent."""
+
+    passed: bool
+    verdict: Literal["pass", "fail"]
+    verifier_model: str
+    checks: list[VerifierCheck] = Field(default_factory=list)
+    issues: list[str] = Field(default_factory=list)
+    stripped_invalid_citations: int = 0
+
+
 class Recommendation(BaseModel):
     """Prioritized, actionable improvement recommendation."""
 
@@ -393,6 +461,7 @@ class Recommendation(BaseModel):
     fix_steps: list[str] = Field(default_factory=list)
     code_snippet: Optional[str] = None
     source_agent: str
+    citations: list[KnowledgeCitation] = Field(default_factory=list)
 
 
 class CrawledPageSummary(BaseModel):
@@ -420,7 +489,12 @@ class AuditReport(BaseModel):
     duration_seconds: float = 0.0
     status: Literal["running", "completed", "failed"] = "completed"
     error: Optional[str] = None
-    reasoning_mode: Literal["local_heuristic", "hybrid_gemini", "hybrid_openai"] = "local_heuristic"
+    reasoning_mode: Literal[
+        "local_heuristic",
+        "hybrid_ollama",
+        "hybrid_gemini",
+        "hybrid_openai",
+    ] = "local_heuristic"
     executive_summary: str = ""
     scores: ScoreBreakdown = Field(default_factory=ScoreBreakdown)
     pages_crawled: int = 0
@@ -432,8 +506,69 @@ class AuditReport(BaseModel):
     search_presence: SearchPresenceAnalysis = Field(default_factory=SearchPresenceAnalysis)
     authority: DomainAuthorityAnalysis = Field(default_factory=DomainAuthorityAnalysis)
     recommendations: list[Recommendation] = Field(default_factory=list)
+    security_alerts: list[SecurityAlert] = Field(default_factory=list)
+    llm_usage: LLMUsageSummary = Field(default_factory=LLMUsageSummary)
+    verification: Optional[VerificationVerdict] = None
+    loop_stop_reason: str = "done"
     agent_trace: list[AgentTraceEvent] = Field(default_factory=list)
     agent_timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+class HealthResponse(BaseModel):
+    """Health check response contract for hosting and uptime monitors."""
+
+    status: Literal["ok"] = "ok"
+    version: str = "2.0.0"
+    knowledge_chunks: int = 0
+    timestamp: str
+
+
+class KnowledgeSearchRequest(BaseModel):
+    """Request payload for hybrid BM25 + vector RRF search."""
+
+    query: str = Field(..., min_length=1, max_length=400)
+    top_k: int = Field(5, ge=1, le=20)
+    mode: Literal["hybrid", "bm25", "vector"] = "hybrid"
+
+
+class KnowledgeSearchHit(BaseModel):
+    """Single knowledge-base search result."""
+
+    doc_id: str
+    chunk_id: str
+    title: str
+    excerpt: str
+    rrf_score: float
+    bm25_score: float
+    vector_score: float
+    bm25_rank: Optional[int] = None
+    vector_rank: Optional[int] = None
+
+
+class KnowledgeSearchResponse(BaseModel):
+    """Response payload for hybrid knowledge search."""
+
+    query: str
+    mode: str
+    hits: list[KnowledgeSearchHit] = Field(default_factory=list)
+
+
+class KnowledgeAskRequest(BaseModel):
+    """Request payload for grounded knowledge Q&A with refusal."""
+
+    query: str = Field(..., min_length=1, max_length=500)
+    top_k: int = Field(3, ge=1, le=10)
+
+
+class KnowledgeAskResponse(BaseModel):
+    """Grounded Q&A answer with explicit refusal & injection protection flags."""
+
+    query: str
+    answered: bool
+    refused: bool
+    blocked_injection: bool
+    answer: str
+    citations: list[KnowledgeSearchHit] = Field(default_factory=list)
 
 
 class AuditHistoryItem(BaseModel):

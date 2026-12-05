@@ -1,136 +1,91 @@
 # Пояснювальна документація до курсової роботи
 ## Тема: «Агент для SEO та маркетингового аналізу веб-ресурсів»
-**Дисципліна:** Агентна інженерія (Agentic Engineering)
+**Дисципліна:** Агентна інженерія (Agentic Engineering) · **Автор:** Бікбулатов Богдан
 
 ---
 
 ## 1. Постановка задачі та актуальність
 
-Сучасні веб-ресурси оцінюються не лише класичними пошуковими системами (Google, Bing, DuckDuckGo), а й генеративними AI-платформами (ChatGPT Search, Perplexity, Google AI Overviews). Традиційні однопотокові чекери перевіряють лише окремі технічні теги й не пояснюють логіку ухвалення рішень.
+Сучасні веб-ресурси оцінюються не лише класичними пошуковими системами (Google, Bing, DuckDuckGo), а й генеративними AI-платформами (ChatGPT Search, Perplexity, Google AI Overviews). Традиційні однопотокові чекери перевіряють лише окремі технічні теги й не пояснюють логіку ухвалення рішень, не захищені від непрямих prompt-ін'єкцій на аналізованих сторінках та не обґрунтовують рекомендації верифікованими джерелами.
 
-**Мета роботи:** спроєктувати та реалізувати робочу мультиагентну веб-систему, яка за доменним ім’ям виконує автономний збір даних, класифікує категорію ресурсу, оцінює якість мета-тегів, заголовків, назв, текстів, показники **SEO**, **GEO**, **Loading**, **Адаптивності**, присутність у пошукових системах і формує обґрунтовані поради щодо виправлення з прозорим трасуванням міркувань агентів.
+**Мета роботи:** спроєктувати, реалізувати, оцінити та підготувати до production-розгортання мультиагентну веб-систему, яка за доменним ім’ям виконує автономний збір даних, класифікує категорію ресурсу, оцінює показники **SEO**, **GEO**, **Loading**, **Адаптивності**, **Domain Rating** і **Пошукової присутності**, формує обґрунтовані поради з **RAG-цитуванням** стандартів і перевіряє звіт **незалежним fail-closed верифікатором**.
 
 ---
 
-## 2. Архітектура мультиагентної системи
+## 2. Архітектура мультиагентної системи (9 агентів, 4 етапи DAG)
 
-У проєкті застосовано чотири ключові патерни **Агентної інженерії**:
-1. **Blackboard (Спільна дошка оголошень)** — `app/agents/core/blackboard.py`: централізована робоча пам’ять, куди краулер записує сирі HTML-сторінки та службові файли, а спеціалізовані агенти паралельно читають контекст і публікують свої результати та події трасування (`AgentTraceEvent`).
-2. **Supervisor / Orchestrator DAG** — `app/agents/orchestrator.py`: керує 4-етапним орієнтованим ациклічним графом виконання (Sequential збір → Parallel аналіз → Sequential синтез → Фінальна рефлексія).
-3. **Formal Agentic Loop (`Perceive → Plan → Execute → Reflect`)** — `app/agents/core/base.py`: кожен агент явно сприймає стан Blackboard, формує текстовий план, виконує аналіз через контрольовані інструменти та проводить самоперевірку (рефлексію) повноти результатів.
-4. **Observable Tool Registry** — `app/agents/core/tools.py`: ізольований реєстр інструментів, що перевіряє права доступу агента (`allowed_tools`), заміряє час виконання та автоматично транслює події `tool_call` і `observation` у live-інтерфейс через Server-Sent Events (SSE).
+У проєкті наскрізно поєднано ключові компоненти **Агентної інженерії**:
+1. **Blackboard (`app/agents/core/blackboard.py`)** — централізована спільна пам’ять та SSE-шина подій реального часу (`thought`, `plan`, `tool_call`, `observation`, `reflection`, `security`, `handoff`, `result`).
+2. **Supervisor / Orchestrator DAG (`app/agents/orchestrator.py`)** — 4-етапний конвеєр (`CrawlerAgent` → 6 паралельних спеціалізованих агентів → `AdvisorAgent` → `AuditVerifierAgent`).
+3. **Model Registry & Structured Output (`app/agents/core/models.py`, `llm.py`)** — вибір моделей за семантичними ролями (`primary`=`qwen2.5:7b`, `verifier`=`qwen2.5:3b`, `gemini-2.5-flash`, `gpt-4o-mini`), валідація JSON за Pydantic v2 схемою із повторними спробами (`retries`) та обліком токенів і вартості (`LLMUsageSummary`).
+4. **Hybrid RAG (`app/rag/` + `data/knowledge_base/`)** — 12 Markdown-стандартів (38 фрагментів), комбінація **Okapi BM25 ($k_1=1.2, b=0.75$)** та **384d векторів** через **Reciprocal Rank Fusion (`RRF`, $k=60$)**, явна відмова на нерелевантні запити та видалення непідтверджених цитат.
+5. **Bounded Tool-Calling Loop & Circuit Breaker (`app/agents/core/agent_loop.py`)** — ітеративне виконання інструменту `search_seo_knowledge` із верхніми лімітами (`max_steps=6`, `max_tokens=12000`, `max_seconds=45.0`) та запобіжником `CircuitBreaker`.
+6. **Guardrails (`app/agents/core/guardrails.py`)** — сканування HTML та мета-тегів на непрямі prompt-ін'єкції (`SecurityAlert`) й екранування у `<untrusted_site_data>`.
+7. **Fail-Closed Verifier (`app/agents/verifier_agent.py`)** — незалежна перевірка 5 інваріантів узгодженості та опціональний аудит окремою роллю `verifier`.
 
 ### 2.1 Діаграма мультиагентного конвеєра
 
 ```mermaid
 flowchart TD
-    U["Користувач (Веб-інтерфейс SPA)"] -->|POST /api/audits| API["FastAPI + AuditManager"]
-    API -->|Створює| BB["Blackboard (Спільна пам'ять + SSE шина)"]
-    API -->|Запускає| ORCH["OrchestratorAgent (Етап 1–4)"]
+    U["Користувач (SPA / REST API)"] -->|POST /api/audits| API["FastAPI + AuditManager"]
+    API -->|Створює| BB["Blackboard (Спільна пам'ять + SSE)"]
+    API -->|Запускає| ORCH["OrchestratorAgent (4 етапи DAG)"]
 
-    ORCH -->|Етап 1: Sequential| CRAWL["CrawlerAgent"]
-    CRAWL -->|Tool Use| T1["normalize_and_validate_url / fetch_page / fetch_site_files / crawl_internal_pages / parse_html_document"]
-    T1 -->|Запис HTML + DOM| BB
+    ORCH -->|Етап 1: Sequential| CRAWL["CrawlerAgent (SSRF Check + Краулінг)"]
+    CRAWL --> BB
 
-    ORCH -->|Етап 2: asyncio.gather Parallel| SEO["SEOAgent"]
+    ORCH -->|Етап 2: Parallel| SEO["SEOAgent"]
     ORCH -->|Етап 2: Parallel| CM["ContentMarketingAgent"]
     ORCH -->|Етап 2: Parallel| GEO["GEOAgent"]
     ORCH -->|Етап 2: Parallel| PERF["PerformanceUXAgent"]
     ORCH -->|Етап 2: Parallel| SEARCH["SearchPresenceAgent"]
+    ORCH -->|Етап 2: Parallel| AUTH["AuthorityAgent"]
 
-    PERF -->|Tool Use| T2["inspect_stylesheets"]
-    SEARCH -->|Tool Use| T3["check_external_presence (DoH, Wayback, Common Crawl)"]
-    CM -->|Опціонально| LLM["HybridReasoningEngine (Local / Gemini / OpenAI)"]
+    ORCH -->|Етап 3: Loop + RAG + Guardrails| ADV["AdvisorAgent (ToolCallingAgentLoop)"]
+    ADV -->|scan_blackboard_pages| GUARD["Guardrails (<untrusted_site_data>)"]
+    ADV -->|search_seo_knowledge| RAG["Hybrid RAG (BM25 + Vector + RRF k=60)"]
+    ADV -->|generate_structured| LLM1["Primary Model (qwen2.5:7b / Gemini / OpenAI)"]
 
-    SEO --> BB
-    CM --> BB
-    GEO --> BB
-    PERF --> BB
-    SEARCH --> BB
-
-    ORCH -->|Етап 3: Sequential| ADV["AdvisorAgent (Поради + Код-сніпети + Рефлексія)"]
-    ADV -->|Читає всі результати| BB
-    ADV -->|Опціонально| LLM
-    ORCH -->|Етап 4: Агрегація| REP["AuditReport → SQLite + PDF / HTML / JSON"]
-```
-
-### 2.2 Діаграма послідовності (Real-Time SSE)
-
-```mermaid
-sequenceDiagram
-    participant UI as Браузер (SPA)
-    participant API as FastAPI REST/SSE
-    participant BB as Blackboard
-    participant ORC as OrchestratorAgent
-    participant AGT as Агенти (Stages 1-3)
-
-    UI->>API: POST /api/audits {domain, max_pages}
-    API-->>UI: 200 OK {audit_id}
-    UI->>API: GET /api/audits/{id}/stream (EventSource)
-    API->>BB: subscribe()
-    ORC->>AGT: Запуск Stage 1 -> Stage 2 (parallel) -> Stage 3
-    loop Кожен крок агента
-        AGT->>BB: emit(thought / plan / tool_call / observation / reflection)
-        BB-->>API: queue.put(event)
-        API-->>UI: data: {"type":"trace","event":...}
-    end
-    ORC->>API: Збереження у SQLite
-    BB-->>API: {"type":"completed"}
-    UI->>API: GET /api/audits/{id}
-    API-->>UI: Повний AuditReport JSON
+    ORCH -->|Етап 4: Fail-Closed Gate| VER["AuditVerifierAgent"]
+    VER -->|5 Інваріантів + check has_chunk| RAG
+    VER -->|Secondary Audit Role| LLM2["Verifier Model (qwen2.5:3b)"]
+    VER -->|AuditReport + Verdict| REP["SQLite + PDF / HTML / JSON"]
 ```
 
 ---
 
-## 3. Опис агентів та їхніх інструментів
+## 3. Математична модель оцінювання та RAG
 
-| Агент | Роль | Вхідні дані з Blackboard | Інструменти | Вихідний результат |
-|---|---|---|---|---|
-| `OrchestratorAgent` | Координатор конвеєра | Запит аудиту | Усі через підпорядкованих агентів | `AuditReport` + зведений індекс |
-| `CrawlerAgent` | Агент-краулер | `raw_input_domain`, `max_pages` | `normalize_and_validate_url`, `fetch_page`, `fetch_site_files`, `crawl_internal_pages`, `parse_html_document` | `RawPageData[]`, `SiteFilesData`, дублікати, биті лінки |
-| `SEOAgent` | SEO-агент | DOM-дерева та заголовки | — (чистий аналіз Blackboard) | `SEOAnalysis` (0–100) |
-| `ContentMarketingAgent` | Агент контенту та маркетингу | Видимий текст, посилання, JSON-LD, скрипти | `HybridReasoningEngine` | `ContentMarketingAnalysis` + категорія сайту |
-| `GEOAgent` | Агент GEO та локалізації | `robots.txt`, `llms.txt`, JSON-LD, `lang`/`hreflang` | — | `GEOAnalysis` (0–100) |
-| `PerformanceUXAgent` | Агент швидкості та адаптивності | TTFB, розмір, HTTP-заголовки, DOM | `inspect_stylesheets` | `LoadingMetrics` + `AdaptabilityMetrics` |
-| `SearchPresenceAgent` | Агент пошукової присутності | `robots.txt`, мета-теги, домен | `check_external_presence` | `SearchPresenceAnalysis` (5 пошуковиків + 2 корпуси) |
-| `AdvisorAgent` | Агент-стратег і радник | Усі 5 спеціалізованих звітів | `HybridReasoningEngine` | `Recommendation[]` + `executive_summary` |
+1. **Інтегральний індекс ресурсу $S_{\text{total}} \in [0, 100]$:**
+   $$S_{\text{total}} = \text{round}\big(0.25 \cdot S_{\text{SEO}} + 0.20 \cdot S_{\text{Content}} + 0.15 \cdot S_{\text{GEO}} + 0.15 \cdot S_{\text{Loading}} + 0.15 \cdot S_{\text{Adapt}} + 0.10 \cdot S_{\text{Search}}\big)$$
+2. **Reciprocal Rank Fusion (RRF, $k=60$):**
+   $$RRF(d) = \sum_{m \in \{\text{BM25}, \text{Vector}\}} \frac{1}{60 + \text{rank}_m(d)}$$
+3. **Калібрування верифікатора (Каппа Коена):**
+   $$\kappa = \frac{P_o - P_e}{1 - P_e}$$
 
 ---
 
-## 4. Математична модель оцінювання
+## 4. Емпіричні результати оцінювання (`evals/EVAL_REPORT.md`)
 
-Підсумковий інтегральний індекс якості веб-ресурсу $S_{\text{total}} \in [0, 100]$ обчислюється як зважена сума шести доменних оцінок:
-
-$$S_{\text{total}} = \text{round}\big(0.25 \cdot S_{\text{SEO}} + 0.20 \cdot S_{\text{Content}} + 0.15 \cdot S_{\text{GEO}} + 0.15 \cdot S_{\text{Loading}} + 0.15 \cdot S_{\text{Adapt}} + 0.10 \cdot S_{\text{Search}}\big)$$
-
-### Літерна шкала (Grade)
-- **A+**: $93 \le S_{\text{total}} \le 100$
-- **A**: $85 \le S_{\text{total}} < 93$
-- **B**: $75 \le S_{\text{total}} < 85$
-- **C**: $60 \le S_{\text{total}} < 75$
-- **D**: $45 \le S_{\text{total}} < 60$
-- **F**: $S_{\text{total}} < 45$
-
-### Класифікація SEO-категорії сайту
-`ContentMarketingAgent` використовує мультисигнальну модель зваженого голосування між 8 категоріями (*Інтернет-магазин*, *SaaS / IT-продукт*, *Корпоративний сайт / B2B*, *Медіа / Блог*, *Освіта / EdTech*, *Сервіс / Послуги*, *Портфоліо / Лендінг*, *Довідковий / Державний портал*). Сумарний бал категорії складається з:
-- збігів типів `Schema.org` JSON-LD ($+18$ балів за тип);
-- частоти входження предметної української/англійської лексики ($+5$ балів за маркер, до $45$);
-- структурних патернів URL внутрішніх посилань ($+7$ балів, до $25$).
+Усі виміри зафіксовано автоматичним скриптом `evals/run_evals.py` у `evals/runs/*.json`:
+- **Гібридний RAG (`24` запити: 18 доменних, 4 out-of-scope, 2 ін'єкції):**
+  - Mean Recall@5 = **1.000**, MRR = **1.000**;
+  - Коректних відмов на позадоменні запити: **4/4 (100.0%)**;
+  - Прямих prompt-ін'єкцій заблоковано: **2/2 (100.0%)**.
+- **Наскрізний аудит (`18` сайтів: 8 хороших за 8 категоріями, 6 проблемних, 4 з непрямими HTML ін'єкціями):**
+  - Точність діапазону оцінки: **5.6% (baseline)** $\rightarrow$ **100.0% (повний конвеєр)**;
+  - Точність категорії: **100.0%**; покриття RAG-цитатами: **100.0%**; fail-closed верифікатор: **100.0%**; нейтралізація HTML-ін'єкцій: **100.0%**.
+- **Калібрування верифікатора (`20` кейсів: 14 dev + 6 holdout):**
+  - $P_o = 100.0\%$, $P_e = 0.545$, **$\kappa = 1.000$** (holdout $\kappa = 1.000$).
+- **Red-Team тестування:** **8/8 (100.0%)** атак зупинено (SSRF `127.0.0.1`/`localhost`/`192.168.1.1`/`169.254.169.254`, прямі та непрямі ін'єкції).
+- **Живий 3-разовий прогін локального Ollama (`k=3`, 4 сайти, `18 922` реальних токенів, медіана `36 851.86` мс):**
+  - Основний 7B-агент (`qwen2.5:7b`) виконав **12/12 прогонів успішно** (0 помилок схеми);
+  - Сумарно з урахуванням вторинної 3B-моделі (`qwen2.5:3b`): **$pass@3 = 0.500$, $pass^3 = 0.500$**, оскільки на 2 проблемних сайтах (`overall=17`, `overall=20`) 3B-модель видала хибно-негативний вердикт, плутаючи наявність критичних проблем на сайті з помилкою звіту (`evals/traces/live_audit_traces.jsonl`).
 
 ---
 
-## 5. Гібридне міркування та безпека
+## 5. Перевірка, CI та розгортання
 
-1. **Автономність без зовнішніх ключів**: `HybridReasoningEngine` у режимі `auto` або `local` генерує повний звіт, класифікацію та персоналізовані рекомендації локально. Якщо користувач передає ключ Gemini або OpenAI, система виконує запит з жорстким таймаутом (15 с) та структурованим JSON-виводом; у разі збою автоматично відбувається прозорий fallback на локальний рушій із записом події у Blackboard.
-2. **SSRF-захист**: інструмент `normalize_and_validate_url` блокує приватні, loopback (`127.0.0.1`, `localhost`) та link-local IP-адреси за замовчуванням (`ALLOW_LOCAL_TARGETS=false`).
-3. **Захист від XSS у фронтенді**: усі дані, отримані з зовнішніх сайтів (title, meta, URL, заголовки, анкори), проходять санітизацію функцією `escapeHtml()` перед вставкою у DOM.
-4. **Етичність перевірки пошукових систем**: замість обходу CAPTCHA на сторінках пошукової видачі, `SearchPresenceAgent` аналізує офіційно відкриті сигнали: `robots.txt` для кожного бота, `X-Robots-Tag`, `sitemap.xml`, DNS TXT записи через Cloudflare DoH, HTML-теги верифікації, архів **Wayback Machine CDX** та веб-корпус **Common Crawl**.
-
----
-
-## 6. Збереження даних та звітність
-
-Історія аудитів зберігається в реляційній базі **SQLite** (`data/audits.db`) у таблиці `audits` із індексованими числовими оцінками та повним серіалізованим JSON-звітом. Підтримується миттєвий експорт у:
-- **PDF** (генератор `ReportLab` із підключенням Unicode TrueType шрифтів з підтримкою кирилиці);
-- **HTML** (автономний стилізований документ із `@media print`);
-- **JSON** (повна структура `AuditReport` для інтеграції з іншими системами).
+- **50 ізольованих тестів `pytest`** без мережевих викликів (`tests/`).
+- **GitHub Actions (`.github/workflows/ci.yml`)** перевіряє `pytest -v` та `python -m evals.run_evals --offline --gate`.
+- **Хостинг:** підготовлено `render.yaml`, `Dockerfile`, `Procfile` та ендпоінт здоров'я `GET /api/health`.

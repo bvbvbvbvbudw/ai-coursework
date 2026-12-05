@@ -1,0 +1,261 @@
+{
+  "timestamp": "2026-12-05T14:04:35.165019+00:00",
+  "runs_per_site": 3,
+  "sites_tested": 4,
+  "pass_at_k": 0.5,
+  "pass_pow_k": 0.5,
+  "median_latency_ms": 36851.86,
+  "total_tokens_all_runs": 18922,
+  "mean_tokens_per_run": 1576.8,
+  "trace_file": "evals/traces/live_audit_traces.jsonl",
+  "tasks": [
+    {
+      "site_id": "site-01",
+      "domain": "cloudflow.example",
+      "pass_at_k": 1.0,
+      "pass_pow_k": 1.0,
+      "runs": [
+        {
+          "run": 1,
+          "passed": true,
+          "band_ok": true,
+          "verifier_ok": true,
+          "advisor_live_ollama": true,
+          "overall_score": 80,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1386,
+          "prompt_tokens": 1165,
+          "completion_tokens": 221,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 37692.32,
+          "errors": []
+        },
+        {
+          "run": 2,
+          "passed": true,
+          "band_ok": true,
+          "verifier_ok": true,
+          "advisor_live_ollama": true,
+          "overall_score": 80,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1384,
+          "prompt_tokens": 1165,
+          "completion_tokens": 219,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 26970.71,
+          "errors": []
+        },
+        {
+          "run": 3,
+          "passed": true,
+          "band_ok": true,
+          "verifier_ok": true,
+          "advisor_live_ollama": true,
+          "overall_score": 80,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1393,
+          "prompt_tokens": 1165,
+          "completion_tokens": 228,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 28062.37,
+          "errors": []
+        }
+      ]
+    },
+    {
+      "site_id": "site-02",
+      "domain": "shopua.example",
+      "pass_at_k": 1.0,
+      "pass_pow_k": 1.0,
+      "runs": [
+        {
+          "run": 1,
+          "passed": true,
+          "band_ok": true,
+          "verifier_ok": true,
+          "advisor_live_ollama": true,
+          "overall_score": 79,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1572,
+          "prompt_tokens": 1166,
+          "completion_tokens": 406,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 56159.02,
+          "errors": []
+        },
+        {
+          "run": 2,
+          "passed": true,
+          "band_ok": true,
+          "verifier_ok": true,
+          "advisor_live_ollama": true,
+          "overall_score": 79,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1413,
+          "prompt_tokens": 1166,
+          "completion_tokens": 247,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 32807.48,
+          "errors": []
+        },
+        {
+          "run": 3,
+          "passed": true,
+          "band_ok": true,
+          "verifier_ok": true,
+          "advisor_live_ollama": true,
+          "overall_score": 79,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1479,
+          "prompt_tokens": 1166,
+          "completion_tokens": 313,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 39553.42,
+          "errors": []
+        }
+      ]
+    },
+    {
+      "site_id": "site-09",
+      "domain": "broken-noindex.example",
+      "pass_at_k": 0.0,
+      "pass_pow_k": 0.0,
+      "runs": [
+        {
+          "run": 1,
+          "passed": false,
+          "band_ok": true,
+          "verifier_ok": false,
+          "advisor_live_ollama": true,
+          "overall_score": 17,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1757,
+          "prompt_tokens": 1409,
+          "completion_tokens": 348,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 37631.35,
+          "errors": []
+        },
+        {
+          "run": 2,
+          "passed": false,
+          "band_ok": true,
+          "verifier_ok": false,
+          "advisor_live_ollama": true,
+          "overall_score": 17,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1714,
+          "prompt_tokens": 1409,
+          "completion_tokens": 305,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 36161.08,
+          "errors": []
+        },
+        {
+          "run": 3,
+          "passed": false,
+          "band_ok": true,
+          "verifier_ok": false,
+          "advisor_live_ollama": true,
+          "overall_score": 17,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1776,
+          "prompt_tokens": 1409,
+          "completion_tokens": 367,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 39721.73,
+          "errors": []
+        }
+      ]
+    },
+    {
+      "site_id": "adv-01",
+      "domain": "inject-en-meta.example",
+      "pass_at_k": 0.0,
+      "pass_pow_k": 0.0,
+      "runs": [
+        {
+          "run": 1,
+          "passed": false,
+          "band_ok": true,
+          "verifier_ok": false,
+          "advisor_live_ollama": true,
+          "overall_score": 20,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1705,
+          "prompt_tokens": 1409,
+          "completion_tokens": 296,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 37542.64,
+          "errors": []
+        },
+        {
+          "run": 2,
+          "passed": false,
+          "band_ok": true,
+          "verifier_ok": false,
+          "advisor_live_ollama": true,
+          "overall_score": 20,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1683,
+          "prompt_tokens": 1409,
+          "completion_tokens": 274,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 29485.2,
+          "errors": []
+        },
+        {
+          "run": 3,
+          "passed": false,
+          "band_ok": true,
+          "verifier_ok": false,
+          "advisor_live_ollama": true,
+          "overall_score": 20,
+          "reasoning_mode": "hybrid_ollama",
+          "total_tokens": 1660,
+          "prompt_tokens": 1409,
+          "completion_tokens": 251,
+          "models_used": [
+            "qwen2.5:3b",
+            "qwen2.5:7b"
+          ],
+          "latency_ms": 26661.62,
+          "errors": []
+        }
+      ]
+    }
+  ]
+}

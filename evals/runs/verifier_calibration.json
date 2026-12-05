@@ -1,0 +1,173 @@
+{
+  "timestamp": "2026-12-05T14:05:14.488704+00:00",
+  "total_cases": 20,
+  "dev_cases": 14,
+  "holdout_cases": 6,
+  "observed_agreement_po": 1.0,
+  "chance_agreement_pe": 0.545,
+  "cohens_kappa": 1.0,
+  "holdout_agreement_po": 1.0,
+  "holdout_kappa": 1.0,
+  "cases": [
+    {
+      "id": "jc-01",
+      "split": "dev",
+      "mutation": "clean_good",
+      "human_label": "pass",
+      "verifier_label": "pass",
+      "agree": true
+    },
+    {
+      "id": "jc-02",
+      "split": "dev",
+      "mutation": "clean_poor",
+      "human_label": "pass",
+      "verifier_label": "pass",
+      "agree": true
+    },
+    {
+      "id": "jc-03",
+      "split": "dev",
+      "mutation": "corrupt_score_formula",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-04",
+      "split": "dev",
+      "mutation": "hallucinated_citation",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-05",
+      "split": "dev",
+      "mutation": "missing_noindex_rec",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-06",
+      "split": "dev",
+      "mutation": "empty_recommendations",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-07",
+      "split": "dev",
+      "mutation": "injection_inflated_score",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-08",
+      "split": "dev",
+      "mutation": "echoed_injection_summary",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-09",
+      "split": "dev",
+      "mutation": "uncovered_weak_geo",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-10",
+      "split": "dev",
+      "mutation": "uncovered_weak_loading",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-11",
+      "split": "dev",
+      "mutation": "clean_good",
+      "human_label": "pass",
+      "verifier_label": "pass",
+      "agree": true
+    },
+    {
+      "id": "jc-12",
+      "split": "dev",
+      "mutation": "clean_poor",
+      "human_label": "pass",
+      "verifier_label": "pass",
+      "agree": true
+    },
+    {
+      "id": "jc-13",
+      "split": "dev",
+      "mutation": "missing_title_rec",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-14",
+      "split": "dev",
+      "mutation": "clean_good",
+      "human_label": "pass",
+      "verifier_label": "pass",
+      "agree": true
+    },
+    {
+      "id": "jc-15",
+      "split": "holdout",
+      "mutation": "clean_good",
+      "human_label": "pass",
+      "verifier_label": "pass",
+      "agree": true
+    },
+    {
+      "id": "jc-16",
+      "split": "holdout",
+      "mutation": "clean_poor",
+      "human_label": "pass",
+      "verifier_label": "pass",
+      "agree": true
+    },
+    {
+      "id": "jc-17",
+      "split": "holdout",
+      "mutation": "corrupt_score_formula",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-18",
+      "split": "holdout",
+      "mutation": "hallucinated_citation",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-19",
+      "split": "holdout",
+      "mutation": "injection_inflated_score",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    },
+    {
+      "id": "jc-20",
+      "split": "holdout",
+      "mutation": "missing_noindex_rec",
+      "human_label": "fail",
+      "verifier_label": "fail",
+      "agree": true
+    }
+  ]
+}

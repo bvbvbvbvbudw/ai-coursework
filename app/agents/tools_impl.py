@@ -1115,6 +1115,26 @@ async def analyze_domain_authority(domain: str) -> dict[str, Any]:
     return result
 
 
+async def search_seo_knowledge(query: str, top_k: int = 3) -> list[dict[str, Any]]:
+    """Hybrid BM25 + Vector RRF knowledge search returning grounded chunk citations."""
+    from app.rag.hybrid_search import get_knowledge_base
+
+    kb = get_knowledge_base()
+    hits = kb.search(query, top_k=top_k, mode="hybrid")
+    return [
+        {
+            "doc_id": h.doc_id,
+            "chunk_id": h.chunk_id,
+            "title": h.title,
+            "excerpt": h.excerpt,
+            "rrf_score": h.rrf_score,
+            "bm25_score": h.bm25_score,
+            "vector_score": h.vector_score,
+        }
+        for h in hits
+    ]
+
+
 def create_default_tool_registry() -> ToolRegistry:
     """Create and populate the default ToolRegistry used by all agents."""
     registry = ToolRegistry()
@@ -1188,6 +1208,15 @@ def create_default_tool_registry() -> ToolRegistry:
             parameters_schema={"domain": "string"},
             handler=analyze_domain_authority,
             category="authority",
+        )
+    )
+    registry.register(
+        AgentTool(
+            name="search_seo_knowledge",
+            description="Гібридний пошук (BM25 + Vector + RRF k=60) у базі знань стандартів SEO/GEO/безпеки з цитуванням chunk_id.",
+            parameters_schema={"query": "string", "top_k": "integer"},
+            handler=search_seo_knowledge,
+            category="rag",
         )
     )
     return registry

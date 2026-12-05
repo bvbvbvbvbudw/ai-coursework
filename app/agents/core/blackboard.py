@@ -8,7 +8,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, AsyncGenerator, Literal, Optional
 
-from app.models.schemas import AgentTraceEvent, AuditReport
+from app.models.schemas import (
+    AgentTraceEvent,
+    AuditReport,
+    LLMCallMetric,
+    SecurityAlert,
+)
 
 
 @dataclass
@@ -73,9 +78,15 @@ class Blackboard:
 
         self.agent_results: dict[str, Any] = {}
         self.agent_timings_ms: dict[str, float] = {}
-        self.reasoning_mode: Literal["local_heuristic", "hybrid_gemini", "hybrid_openai"] = (
-            "local_heuristic"
-        )
+        self.llm_calls: list[LLMCallMetric] = []
+        self.security_alerts: list[SecurityAlert] = []
+        self.loop_stop_reason: str = "done"
+        self.reasoning_mode: Literal[
+            "local_heuristic",
+            "hybrid_ollama",
+            "hybrid_gemini",
+            "hybrid_openai",
+        ] = "local_heuristic"
 
         self.trace: list[AgentTraceEvent] = []
         self.final_report: Optional[AuditReport] = None
@@ -97,6 +108,7 @@ class Blackboard:
             "reflection",
             "handoff",
             "result",
+            "security",
             "error",
         ],
         message: str,

@@ -41,7 +41,7 @@ class Settings:
     """Central runtime configuration for the FastAPI app and agent pipeline."""
 
     host: str = os.getenv("APP_HOST", "127.0.0.1")
-    port: int = _parse_int(os.getenv("APP_PORT"), 8000)
+    port: int = _parse_int(os.getenv("PORT") or os.getenv("APP_PORT"), 8000)
     db_path: str = os.getenv("DB_PATH", str(BASE_DIR / "data" / "audits.db"))
     request_timeout: float = _parse_float(os.getenv("REQUEST_TIMEOUT"), 12.0)
     external_api_timeout: float = _parse_float(os.getenv("EXTERNAL_API_TIMEOUT"), 5.0)
@@ -54,6 +54,10 @@ class Settings:
     openpagerank_api_key: str | None = os.getenv("OPENPAGERANK_API_KEY") or None
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    ollama_model: str = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
+    ollama_verifier_model: str = os.getenv("OLLAMA_VERIFIER_MODEL", "qwen2.5:3b")
+    enable_ollama: bool = _parse_bool(os.getenv("ENABLE_OLLAMA"), False)
     user_agent: str = os.getenv(
         "CRAWLER_USER_AGENT",
         "Mozilla/5.0 (compatible; SEOMarketingAgent/1.0; +https://example.org/coursework-bot)",
